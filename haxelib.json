@@ -1,0 +1,10 @@
+{
+    "name": "lpm",
+    "description": "Local haxelib manager for Lime projects",
+    "contributors": [
+        "Snirozu"
+    ],
+    "version": "1.0.0",
+    "license": "MIT",
+    "releasenote": ""
+}
