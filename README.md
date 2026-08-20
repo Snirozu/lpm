@@ -1,7 +1,7 @@
 # LPM - Lime Project (Library) Manager 
-Tool for managing libraries with only Project.xml `haxelib` tags.
+Tool for managing libraries for the local project with only Project.xml.
 
-*Made as a my personal substitute to HMM.*
+*Made as a my personal substitute to HMM, planning to make it work sorta like npm.*
 
 ## Usage
 Install this library using
@@ -11,7 +11,8 @@ haxelib --global git https://github.com/Snirozu/lpm
 
 Then you can use this library with 
 ```
-haxelib --global run lpm
+haxelib --global run lpm setup
+lpm
 ```
 
 ## Project.xml Example Usage

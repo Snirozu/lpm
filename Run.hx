@@ -1,15 +1,34 @@
+import haxe.Json;
+import haxe.io.Path;
 import sys.io.File;
 import sys.FileSystem;
 
 using StringTools;
 
-function main() {
-    // set cwd to project path (library path by default)
-	var args:Array<String> = Sys.args();
-	final PROJECT_PATH:String = args[args.length - 1];
-	Sys.setCwd(PROJECT_PATH);
-	args.pop();
+final IS_WIN:Bool = Sys.systemName() == "Windows";
+final LIB_PATH:String = Sys.getCwd();
 
+var sys_args:Array<String> = Sys.args();
+
+function main() {
+	final PROJECT_PATH:String = sys_args[sys_args.length - 1];
+	Sys.setCwd(PROJECT_PATH);
+	sys_args.pop();
+
+    // will just forward to the default
+    sys_args[0] ??= '';
+
+	switch (sys_args[0]) {
+		case "install":
+            install_library(prepare_project_path(), sys_args[1]);
+        case "setup":
+            command_setup();
+        default:
+            command_default();
+	}
+}
+
+function prepare_project_path() {
     var project_file_path:String = null;
 	if (FileSystem.exists("Project.xml"))
 		project_file_path = "Project.xml";
@@ -18,21 +37,14 @@ function main() {
 
     if (project_file_path == null) {
         echo("Not in a valid Lime Project! (It must contain Project.xml)", ANSI_RED);
-        return;
+        Sys.exit(1);
+        return null;
     }
 
     if (!FileSystem.exists(".haxelib/"))
 		run_command('haxelib', ['--never', 'newrepo']);
 
-    // will just forward to the default
-    args[0] ??= '';
-
-	switch (args[0]) {
-		case "install":
-            install_library(project_file_path, args[1]);
-        default:
-            command_default();
-	}
+    return project_file_path;
 }
 
 function install_library(project_file_path:String, ?selected_library:String) {
@@ -41,7 +53,7 @@ function install_library(project_file_path:String, ?selected_library:String) {
     
     var project_node = first_element_named(xml, 'project');
     if (project_node == null) {
-        echo("Not a valid Project.xml! (Missing <section> element)", ANSI_RED);
+        echo("Not a valid Project.xml! (Missing <project> element)", ANSI_RED);
         return;
     }
 
@@ -130,9 +142,53 @@ function first_element_named(node:Xml, name:String) {
 }
 
 function command_default() {
-    echo("======= Lime Project (Library) Manager =======", ANSI_GREEN);
-    echo("> lpm install - Installs all of the selected libraries defined for the project.");
-    echo("> lpm install <library> - Installs a selected library defined for the project.");
+    var haxelib_json:Dynamic = try { Json.parse(File.getContent(Path.join([LIB_PATH, 'haxelib.json']))); } catch (e) ( {} );
+
+    echo('Lime Project Manager v${haxelib_json.version ?? '?'} - (copy-${haxelib_json.license}-right) ${(haxelib_json.contributors ?? [])[0]}', ANSI_GREEN);
+    echo("  install - Installs all of the selected libraries defined for the project.");
+    echo("  install <library> - Installs a selected library defined for the project.");
+    echo("  setup (--remove) - Setups the lpm command for use in the command line without \"haxelib run...\"");
+}
+
+function command_setup() {
+    var srcPath = get_link_src();
+    var destPath = get_link_dest();
+
+    if (sys_args[1] == '--remove' || sys_args[1] == '-r') {
+        FileSystem.deleteFile(destPath);
+        echo("Done! The lpm command link has been removed!", ANSI_GREEN);
+        return;
+    }
+
+    if (!FileSystem.exists(Path.directory(destPath)))
+        FileSystem.createDirectory(Path.directory(destPath));
+    File.copy(srcPath, destPath);
+
+    // "why people hate linux so much?"
+    if (!IS_WIN)
+        run_command("chmod", ["+x", destPath]);
+
+    echo("Done! You can run lpm from the command line now!", ANSI_GREEN);
+}
+
+function get_haxe_path() {
+    var haxePath = Sys.getEnv("HAXEPATH");
+    if (haxePath == null) 
+        throw "HAXEPATH environment variable is not defined";
+    return haxePath;
+}
+
+function get_link_src() {
+    return Path.join([LIB_PATH, 'links', IS_WIN ? "lpm.cmd" : "lpm"]);
+}
+
+function get_link_dest() {
+    return if (IS_WIN) {
+        Path.join([get_haxe_path(), "lpm.cmd"]);
+    } 
+    else {
+        "/usr/local/bin/lpm";
+    }
 }
 
 final ANSI_RESET = "\u001B[0m";
